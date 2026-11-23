@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 
-VERSION="1.1.0"
+VERSION="1.1.1"
+TOOL_NAME="pdfa4"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=lib/pdftools-globs.sh
+source "$SCRIPT_DIR/lib/pdftools-globs.sh"
 
 # A4 in PDF points, matching cpdf's a4portrait / a4landscape
 A4_SHORT=595.276500
@@ -10,7 +14,7 @@ TOL=1.0
 
 usage() {
   cat << EOF
-Usage: ${0##*/} [OPTIONS] [-- ] [FILE... | . | --all]
+Usage: ${0##*/} [OPTIONS] [-- ] [FILE_OR_PATTERN... | . | --all]
 Normalize PDF pages to A4, scaling uniformly to fit and padding with white.
 
 By default each page keeps its orientation (portrait → A4 portrait,
@@ -86,38 +90,24 @@ if [[ "$all" == true && ${#files[@]} -gt 0 ]]; then
 fi
 
 if [[ "$all" == true ]]; then
-  expanded=()
-  for f in *.pdf *.PDF; do
-    [[ -f "$f" ]] && expanded+=("$f")
-  done
-  if [[ ${#expanded[@]} -eq 0 ]]; then
+  shopt -s nullglob
+  files=(*.pdf *.PDF)
+  shopt -u nullglob
+  if [[ ${#files[@]} -eq 0 ]]; then
     echo "pdfa4: no PDF files found in current directory" >&2; exit 1
   fi
-  files=("${expanded[@]}")
 fi
 
 if [[ ${#files[@]} -eq 0 ]]; then
   echo "pdfa4: no files specified" >&2; exit 1
 fi
 
-command -v cpdf >/dev/null 2>&1 || { echo "pdfa4: cpdf: command not found" >&2; exit 1; }
+pdftools_expand_args files || exit_status=1
+if [[ ${#files[@]} -eq 0 ]]; then
+  echo "pdfa4: no PDF files to process" >&2; exit 1
+fi
 
-# Deduplicate, warning on repeats
-seen=()
-unique_files=()
-for f in "${files[@]}"; do
-  already=0
-  for s in "${seen[@]}"; do
-    [[ "$s" == "$f" ]] && already=1 && break
-  done
-  if [[ "$already" -eq 1 ]]; then
-    echo "pdfa4: '$f' specified more than once, skipping duplicate" >&2
-  else
-    seen+=("$f")
-    unique_files+=("$f")
-  fi
-done
-files=("${unique_files[@]}")
+command -v cpdf >/dev/null 2>&1 || { echo "pdfa4: cpdf: command not found" >&2; exit 1; }
 
 # approx_eq a b tol — true if |a-b| <= tol
 approx_eq() {

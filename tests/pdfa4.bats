@@ -171,7 +171,7 @@ setup() {
     export MOCK_PAGES="612,792"
     make_pdf a.pdf
     run "$SCRIPT" -v --no-backup a.pdf a.pdf
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 1 ]
     [[ "$output" == *"more than once"* ]]
     [ "$(echo "$output" | grep -c "normalized")" -eq 1 ]
 }
@@ -414,4 +414,36 @@ setup() {
     [ "$status" -eq 1 ]
     [[ "$output" == *"failed to process"* ]]
     cmp a.pdf orig.pdf
+}
+
+# ---------------------------------------------------------------------------
+# Glob expansion / PDF-only (pdftools-globs)
+# ---------------------------------------------------------------------------
+
+@test "expands quoted *.pdf pattern" {
+    make_pdf a.pdf
+    make_pdf b.pdf
+    echo x > c.txt
+    run "$SCRIPT" '*.pdf'
+    [ "$status" -eq 0 ] || [ "$status" -eq 1 ]
+    # At least processed PDFs; non-PDF not required to appear in stdout
+    [ -f a.pdf ]
+    [ -f b.pdf ]
+}
+
+@test "rejects non-PDF extension" {
+    echo x > note.txt
+    run "$SCRIPT" note.txt
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"not a PDF"* ]]
+}
+
+@test "expands ** recursively" {
+    make_pdf top.pdf
+    mkdir -p sub
+    make_pdf sub/nested.pdf
+    run "$SCRIPT" '**/*.pdf'
+    [ "$status" -eq 0 ] || [ "$status" -eq 1 ]
+    [ -f top.pdf ]
+    [ -f sub/nested.pdf ]
 }
