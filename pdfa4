@@ -33,7 +33,7 @@ Options:
   -v, --verbose    Report each file as it's acted on (default: silent on success)
   -q, --quiet      Suppress all non-error output, overriding --verbose
   -h, --help       Display this help and exit
-  --version        Print version and exit
+  -V, --version    Print version and exit
 
 Passing . is equivalent to --all.
 EOF
@@ -54,7 +54,7 @@ all=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h|--help)    usage ;;
-    --version)
+    -V|--version)
       echo "pdfa4 $VERSION"
       if command -v cpdf >/dev/null 2>&1; then
         cpdf -version 2>&1 | head -1
