@@ -32,7 +32,7 @@ By default each page keeps its orientation (portrait → A4 portrait, landscape 
 | `-n` | `--dry-run` | Show what would be done without modifying files |
 | `-v` | `--verbose` | Report each file as it's acted on (default: silent on success) |
 | `-q` | `--quiet` | Suppress all non-error output, overriding `-v` |
-| | `--version` | Print version and backend version, then exit |
+| `-V` | `--version` | Print version and backend version, then exit |
 | `-h` | `--help` | Print help and exit |
 | `--` | | End of options; treat remaining args as filenames |
 
