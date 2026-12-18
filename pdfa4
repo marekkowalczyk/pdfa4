@@ -110,112 +110,77 @@ fi
 
 command -v cpdf >/dev/null 2>&1 || { echo "pdfa4: cpdf: command not found" >&2; exit 1; }
 
-# approx_eq a b tol — true if |a-b| <= tol
-approx_eq() {
-  awk -v a="$1" -v b="$2" -v t="$3" 'BEGIN {
-    d = a - b; if (d < 0) d = -d
-    exit !(d <= t)
-  }'
-}
-
-# is_a4_size w h target — target is portrait|landscape
-is_a4_size() {
-  local w=$1 h=$2 target=$3
-  if [[ "$target" == portrait ]]; then
-    approx_eq "$w" "$A4_SHORT" "$TOL" && approx_eq "$h" "$A4_LONG" "$TOL"
-  else
-    approx_eq "$w" "$A4_LONG" "$TOL" && approx_eq "$h" "$A4_SHORT" "$TOL"
-  fi
-}
-
-# Fill page_w[], page_h[], page_rot[], page_target[] from cpdf -page-info.
+# Compute page_count, needs_upright, needs_norm, has_portrait, has_landscape,
+# and square_pages in a single awk pass over cpdf -page-info.
 # Dimensions are *effective* (displayed): 90°/270° swap width and height.
 # Uses CropBox when present, else MediaBox — matching cpdf -scale-to-fit.
 parse_page_info() {
   local file=$1
-  local info _w _h _rot ew eh
-  page_w=(); page_h=(); page_rot=(); page_target=()
+  local info summary
   page_count=0
   needs_upright=false
+  needs_norm=false
+  has_portrait=false
+  has_landscape=false
+  square_pages=""
 
   info=$(cpdf -page-info "$file" 2>/dev/null) || return 1
 
-  while read -r _w _h _rot; do
-    [[ -n "$_w" && -n "$_h" ]] || continue
-    _rot=${_rot:-0}
-
-    # Effective (displayed) size after /Rotate
-    if [[ "$_rot" == "90" || "$_rot" == "270" ]]; then
-      ew=$_h; eh=$_w
-    else
-      ew=$_w; eh=$_h
-    fi
-
-    page_w+=("$ew")
-    page_h+=("$eh")
-    page_rot+=("$_rot")
-    if [[ "$_rot" != "0" ]]; then
-      needs_upright=true
-    fi
-
-    if [[ "$orientation" == portrait ]]; then
-      page_target+=("portrait")
-    elif [[ "$orientation" == landscape ]]; then
-      page_target+=("landscape")
-    else
-      # preserve: square → portrait (using effective size)
-      if approx_eq "$ew" "$eh" "$TOL" || awk -v w="$ew" -v h="$eh" 'BEGIN{exit !(w <= h)}'; then
-        page_target+=("portrait")
-      else
-        page_target+=("landscape")
-      fi
-    fi
-    page_count=$((page_count + 1))
-  done < <(awk '
-    /^Page / { if (have) print w, h, rot; have=0; mw=""; mh=""; cw=""; ch=""; rot=0 }
-    /^MediaBox:/ {
-      if (NF >= 5) { mw = $4 - $2; mh = $5 - $3 }
-    }
-    /^CropBox:/ {
-      if (NF >= 5) { cw = $4 - $2; ch = $5 - $3 }
-    }
-    /^Rotation:/ { rot = $2 + 0 }
-    /^Annotations:/ {
+  summary=$(awk \
+    -v a4s="$A4_SHORT" -v a4l="$A4_LONG" -v tol="$TOL" -v mode="$orientation" '
+    function aeq(a, b, t,   d) { d = a - b; if (d < 0) d = -d; return (d <= t) }
+    function flush_page(   w, h, ew, eh, target, is_sq) {
+      if (!have) return
+      pnum++
       if (cw != "") { w = cw; h = ch } else { w = mw; h = mh }
-      have = 1
+      if (rot == 90 || rot == 270) { ew = h; eh = w } else { ew = w; eh = h }
+      if (rot != 0) upright = 1
+      is_sq = aeq(ew, eh, tol)
+      if (is_sq) {
+        sq = (sq == "" ? pnum : sq "," pnum)
+      }
+      if (mode == "portrait") {
+        target = "portrait"
+      } else if (mode == "landscape") {
+        target = "landscape"
+      } else if (is_sq || ew <= eh) {
+        target = "portrait"
+      } else {
+        target = "landscape"
+      }
+      if (target == "portrait") {
+        hp = 1
+        if (!(aeq(ew, a4s, tol) && aeq(eh, a4l, tol))) norm = 1
+      } else {
+        hl = 1
+        if (!(aeq(ew, a4l, tol) && aeq(eh, a4s, tol))) norm = 1
+      }
     }
-    END { if (have) print w, h, rot }
-  ' <<<"$info")
+    BEGIN { have=0; pnum=0; upright=0; norm=0; hp=0; hl=0; sq=""; mw=""; mh=""; cw=""; ch=""; rot=0 }
+    /^Page / { flush_page(); have=0; mw=""; mh=""; cw=""; ch=""; rot=0 }
+    /^MediaBox:/ { if (NF >= 5) { mw = $4 - $2; mh = $5 - $3 } }
+    /^CropBox:/ { if (NF >= 5) { cw = $4 - $2; ch = $5 - $3 } }
+    /^Rotation:/ { rot = $2 + 0 }
+    /^Annotations:/ { have = 1 }
+    END {
+      flush_page()
+      print pnum, (upright ? "true" : "false"), (norm ? "true" : "false"), (hp ? "true" : "false"), (hl ? "true" : "false"), (sq == "" ? "-" : sq)
+    }
+  ' <<<"$info") || return 1
 
-  [[ "$page_count" -gt 0 ]]
+  read -r page_count needs_upright needs_norm has_portrait has_landscape square_pages <<<"$summary"
+  [[ "$square_pages" == "-" ]] && square_pages=""
+  [[ "${page_count:-0}" -gt 0 ]]
 }
 
 needs_normalize() {
-  local i
-  for ((i = 0; i < page_count; i++)); do
-    if ! is_a4_size "${page_w[$i]}" "${page_h[$i]}" "${page_target[$i]}"; then
-      return 0
-    fi
-  done
-  return 1
-}
-
-# Comma-separated 1-based page numbers that are square in *effective* size
-# (cpdf portrait/landscape ranges ignore /Rotate and treat equal sides as neither).
-square_page_range() {
-  local i nums=()
-  for ((i = 0; i < page_count; i++)); do
-    if approx_eq "${page_w[$i]}" "${page_h[$i]}" "$TOL"; then
-      nums+=("$((i + 1))")
-    fi
-  done
-  (IFS=,; echo "${nums[*]}")
+  [[ "$needs_norm" == true ]]
 }
 
 # Scale an already-upright (or rotation-free) PDF into $2
 scale_to_a4() {
   local src=$1 dest=$2
-  local mid squares portrait_range
+  local portrait_range
 
   if [[ "$orientation" == portrait ]]; then
     cpdf -scale-to-fit a4portrait "$src" -o "$dest" 2>/dev/null
@@ -226,42 +191,50 @@ scale_to_a4() {
     return $?
   fi
 
-  squares=$(square_page_range)
-  if [[ -n "$squares" ]]; then
-    portrait_range="portrait,$squares"
+  # In preserve mode, avoid a second full PDF rewrite when all pages match.
+  if [[ "$has_portrait" == true && "$has_landscape" == false ]]; then
+    cpdf -scale-to-fit a4portrait "$src" -o "$dest" 2>/dev/null
+    return $?
+  fi
+  if [[ "$has_portrait" == false && "$has_landscape" == true ]]; then
+    cpdf -scale-to-fit a4landscape "$src" -o "$dest" 2>/dev/null
+    return $?
+  fi
+
+  if [[ -n "$square_pages" ]]; then
+    portrait_range="portrait,$square_pages"
   else
     portrait_range="portrait"
   fi
 
-  mid=$(mktemp "${dest}.mid.XXXXXX") || return 1
-  if ! cpdf -scale-to-fit a4portrait "$src" "$portrait_range" -o "$mid" 2>/dev/null; then
-    rm -f "$mid"; return 1
+  mid_tmp=$(mktemp "${dest}.mid.XXXXXX") || return 1
+  if ! cpdf -scale-to-fit a4portrait "$src" "$portrait_range" -o "$mid_tmp" 2>/dev/null; then
+    rm -f "$mid_tmp"; mid_tmp=""; return 1
   fi
-  if ! cpdf -scale-to-fit a4landscape "$mid" landscape -o "$dest" 2>/dev/null; then
-    rm -f "$mid"; return 1
+  if ! cpdf -scale-to-fit a4landscape "$mid_tmp" landscape -o "$dest" 2>/dev/null; then
+    rm -f "$mid_tmp"; mid_tmp=""; return 1
   fi
-  rm -f "$mid"
+  rm -f "$mid_tmp"; mid_tmp=""
   return 0
 }
 
 # Normalize $1 into $2. Uprights non-zero /Rotate first so cpdf ranges match display.
 normalize_file() {
   local src=$1 dest=$2
-  local uprighted=""
 
   if [[ "$needs_upright" == true ]]; then
-    uprighted=$(mktemp "${dest}.up.XXXXXX") || return 1
-    if ! cpdf -upright "$src" -o "$uprighted" 2>/dev/null || [[ ! -s "$uprighted" ]]; then
-      rm -f "$uprighted"; return 1
+    up_tmp=$(mktemp "${dest}.up.XXXXXX") || return 1
+    if ! cpdf -upright "$src" -o "$up_tmp" 2>/dev/null || [[ ! -s "$up_tmp" ]]; then
+      rm -f "$up_tmp"; up_tmp=""; return 1
     fi
     # Re-classify from the upright file (Rotation 0, MediaBox matches display).
-    if ! parse_page_info "$uprighted"; then
-      rm -f "$uprighted"; return 1
+    if ! parse_page_info "$up_tmp"; then
+      rm -f "$up_tmp"; up_tmp=""; return 1
     fi
-    if ! scale_to_a4 "$uprighted" "$dest"; then
-      rm -f "$uprighted"; return 1
+    if ! scale_to_a4 "$up_tmp" "$dest"; then
+      rm -f "$up_tmp"; up_tmp=""; return 1
     fi
-    rm -f "$uprighted"
+    rm -f "$up_tmp"; up_tmp=""
     return 0
   fi
 
@@ -269,8 +242,16 @@ normalize_file() {
 }
 
 tmpfile=""
-cleanup() { [[ -n "$tmpfile" ]] && rm -f "$tmpfile"; }
-trap cleanup INT TERM EXIT
+mid_tmp=""
+up_tmp=""
+cleanup() {
+  [[ -n "$tmpfile" ]] && rm -f "$tmpfile"
+  [[ -n "$mid_tmp" ]] && rm -f "$mid_tmp"
+  [[ -n "$up_tmp" ]] && rm -f "$up_tmp"
+}
+trap cleanup EXIT
+trap 'cleanup; exit 130' INT
+trap 'cleanup; exit 143' TERM
 
 for file in "${files[@]}"; do
   [[ "$file" == -* ]] && file="./$file"
@@ -324,7 +305,7 @@ for file in "${files[@]}"; do
     fi
   fi
 
-  chmod "$(stat -f%Mp%Lp "$file")" "$tmpfile"
+  chmod "$(stat -f%Mp%Lp "$file" 2>/dev/null || stat --format="%a" "$file")" "$tmpfile"
   while IFS= read -r attr; do
     [[ -n "$attr" ]] && xattr -wx "$attr" "$(xattr -px "$attr" "$file")" "$tmpfile" 2>/dev/null
   done < <(xattr "$file" 2>/dev/null)
