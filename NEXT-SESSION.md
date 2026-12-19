@@ -3,7 +3,7 @@
 ## Completed last session
 
 - [x] ~~Merged Phase 1+2: trap mid/upright temps, Linux `stat` fallback, single-pass `cpdf -page-info` awk, skip a redundant scale-to-fit when all pages share orientation, sync `lib/pdftools-globs.sh`~~
-- [x] ~~Released `v1.1.2` and pinned it in `pdftools` `v1.1.5`~~
+- [x] ~~Released `v1.1.2` and pinned it in `pdftools` `v1.1.5`; suite pin is now `v1.1.6`~~
 - [x] ~~Verified: bats 44/44 (unit + real-cpdf integration)~~
 
 ## Immediate
@@ -26,7 +26,7 @@ Details are in the issues — do not re-derive from chat.
 
 ## Current state
 
-- GitHub Release is `v1.1.2`, pinned in `pdftools` `v1.1.5`.
+- GitHub Release is `v1.1.2`, pinned in `pdftools` `v1.1.6`.
 - Tool on PATH as `pdfa4`; bats suite includes unit + real-cpdf integration (integration skips if `cpdf` missing).
 
 ## Process notes
