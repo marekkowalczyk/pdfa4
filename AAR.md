@@ -2,6 +2,20 @@
 
 Continuous improvement log. Each session ends with a brief review: what went well, what didn't, what to change. This is the POOGI (Process Of Ongoing Improvement) record for this project.
 
+## 2026-12-18 — Single-pass page-info, temp traps, glob helper sync
+
+**What went well:**
+- Existing unit + real-cpdf integration bats (44/44) were enough to accept the awk collapse and preserve-mode single rewrite without new fixtures.
+- Tracking `$mid_tmp` / `$up_tmp` in the global trap closed an INT/TERM leak that per-function `rm` missed.
+
+**What didn't go well:**
+- Phase 1+2 sat uncommitted until the suite close; `VERSION` is still `1.1.1`.
+
+**What we'll do differently:**
+- After suite-wide helper syncs, commit `pdfa4` in the same sitting; bump `VERSION` only in the release sitting with `pdftools` `VERSIONS`.
+
+---
+
 ## 2026-11-08 — Session close: v1.1.0 released, backlog in Issues
 
 **What went well:**

@@ -2,13 +2,12 @@
 
 ## Completed last session
 
-- [x] ~~v1.0.0 / v1.1.0 tagged and released; MIT LICENSE; CHANGELOG; topics~~
-- [x] ~~`/Rotate` awareness + real-cpdf integration tests~~
-- [x] ~~Deferred features + pdfcpu research filed as Issues #1–#7~~
+- [x] ~~Suite review: trap mid/upright temps, Linux `stat` fallback, single-pass `cpdf -page-info` awk, skip a redundant scale-to-fit when all pages share orientation, sync `lib/pdftools-globs.sh`~~
+- [x] ~~Verified: bats 44/44 (unit + real-cpdf integration)~~
 
 ## Immediate
 
-- Nothing blocking. Pick a backlog issue when ready (see below), or leave stable.
+- Push the unpushed correctness/perf commit and open a PR. Do not tag until `VERSION` is patch-bumped and `pdftools` `VERSIONS` is updated.
 
 ## Follow-ups / backlog
 
