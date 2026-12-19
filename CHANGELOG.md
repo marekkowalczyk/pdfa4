@@ -5,6 +5,23 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] — 2026-12-19
+
+### Changed
+
+- Parse `cpdf -page-info` in one pass and skip a redundant rewrite when every page already shares orientation
+- Track temp files in the global cleanup trap and add a Linux `stat` fallback
+- Vendor the faster `lib/pdftools-globs.sh` helper (`./a.pdf` equals `a.pdf`)
+
+## [1.1.1] — 2026-12-11
+
+### Changed
+
+- Expand quoted globs (including `**`) and enforce PDF-only input paths
+- Resolve `SCRIPT_DIR` through `/usr/local/bin` symlinks so vendored `lib/pdftools-globs.sh` loads cleanly
+- Add `-V` short alias for `--version`
+- Fix glob space splitting, multi-level `a/b/**/*.pdf`, and literal filenames with glob metacharacters
+
 ## [1.1.0] — 2026-11-08
 
 ### Added
