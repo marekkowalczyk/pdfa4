@@ -2,6 +2,20 @@
 
 Continuous improvement log. Each session ends with a brief review: what went well, what didn't, what to change. This is the POOGI (Process Of Ongoing Improvement) record for this project.
 
+## 2026-12-19 — v1.1.2 release
+
+**What went well:**
+- Phase 1+2 merged, `VERSION` bumped to `1.1.2`, tag and GitHub Release published, then pinned in `pdftools` `v1.1.5`.
+- bats stayed 44/44 after the bump.
+
+**What didn't go well:**
+- The previous close left the Phase 1+2 commit unpublished.
+
+**What we'll do differently:**
+- After a suite merge, patch-bump, tag, and wait for the `pdftools` BOM before starting Phase 3.
+
+---
+
 ## 2026-12-18 — Single-pass page-info, temp traps, glob helper sync
 
 **What went well:**
@@ -9,7 +23,7 @@ Continuous improvement log. Each session ends with a brief review: what went wel
 - Tracking `$mid_tmp` / `$up_tmp` in the global trap closed an INT/TERM leak that per-function `rm` missed.
 
 **What didn't go well:**
-- Phase 1+2 sat uncommitted until the suite close; `VERSION` is still `1.1.1`.
+- Phase 1+2 sat uncommitted until the suite close; `VERSION` was still `1.1.1` until the later release sitting.
 
 **What we'll do differently:**
 - After suite-wide helper syncs, commit `pdfa4` in the same sitting; bump `VERSION` only in the release sitting with `pdftools` `VERSIONS`.
